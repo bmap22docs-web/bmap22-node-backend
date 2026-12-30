@@ -26,7 +26,7 @@ The API listens on `0.0.0.0:$PORT` (default `8000`). Health: `GET /healthz`; Swa
 
 `DATABASE_URL` is required. `JWT_SECRET` must be a random secret with at least 32 characters and must not be committed. `NODE_ENV` is `development`, `test` or `production`; production requires a PostgreSQL URL. `PORT`, `JWT_ISSUER`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `CORS_ORIGINS`, `PUBLIC_BASE_URL` and `ANDROID_MAGIC_LINK_BASE_URL` control runtime behavior.
 
-`GOOGLE_CLIENT_ID` is reserved for future Google/OIDC identity flows. Gmail delivery requires all four Gmail settings (`GMAIL_SENDER_EMAIL`, `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET`, `GMAIL_OAUTH_REFRESH_TOKEN`); otherwise registration/reset email delivery reports that delivery is unavailable without exposing secrets. `STORAGE_PROVIDER`, `PAYMENT_PROVIDER`, `COMMISSION_BPS` and `FOUNDING_USER_LIMIT` are configuration boundaries carried forward from the reference deployment.
+Lumora is the planned owner of shared authentication email events. BMAP22 must not add Gmail API, SMTP or other authentication-email infrastructure for that integration. The existing Gmail variables are legacy configuration from the reference implementation and must not be configured for the Lumora architecture; their later removal or replacement requires a separate implementation authorization. `GOOGLE_CLIENT_ID`, `STORAGE_PROVIDER`, `PAYMENT_PROVIDER`, `COMMISSION_BPS` and `FOUNDING_USER_LIMIT` remain explicit configuration boundaries until their contracts are approved.
 
 ## API inventory
 
@@ -120,9 +120,15 @@ Set `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGINS` and `PUBLIC_BASE_URL` as Render
 
 No Android source was changed. The app should point its existing HTTP client at the deployed Node base URL and retain its current request/response handling after endpoint compatibility testing. Verify bearer-token refresh, email-verification gating, job/application/project flows, and WebSocket URL handling in a staging environment before changing production configuration. The Android deep-link base URL is configurable and does not require an Android code change in this backend stage.
 
-## Lumora SSO readiness
+## Lumora shared authentication decision
 
-`src/services/sso.ts` defines an intentionally unconfigured OIDC/OAuth2 boundary. No issuer, client ID, redirect URI, scopes, token contract or Lumora endpoint has been assumed. BMAP22 retains independent email/password login, and passwords are never shared with Lumora. A future integration should validate Lumora-issued tokens against its documented issuer/JWKS, map a stable external subject to a BMAP22 user, and keep BMAP22 refresh/session records separate. Configuration and routes should be added only after Lumora provides its contract and the integration is authorized.
+Lumora will handle authentication email events through its shared authentication system. BMAP22 Core remains responsible for local user records, password security for standalone accounts, account permissions and all BMAP22-specific data. Passwords and password hashes must never cross the platform boundary.
+
+The proposed integration is provider-neutral OIDC/OAuth2 Authorization Code with PKCE, subject to Lumora’s documented contract. BMAP22 would validate the Lumora identity, map its stable issuer and subject to a local user, then issue independent BMAP22 access and refresh tokens. Lumora tokens would not be accepted as BMAP22 API tokens unless a later approved contract explicitly defines that behavior.
+
+Existing local accounts should remain usable through standalone BMAP22 login. Account linking must be an explicit authenticated flow that preserves the existing local user ID and all jobs, applications, projects, messages and permissions. Email equality alone must not link accounts.
+
+The full proposed architecture, endpoint categories, event contracts, token rules, service-to-service requirements, fallback behavior and Lumora information checklist are documented in [`LUMORA_AUTH_AUDIT.md`](LUMORA_AUTH_AUDIT.md). No Lumora endpoint, issuer, client ID, redirect URI, scope or token-validation contract has been assumed. The current `src/services/sso.ts` remains an unconfigured placeholder, and the legacy Gmail boundary remains unchanged until a separately authorized implementation phase.
 
 ## Tests and verification
 
@@ -136,4 +142,4 @@ The current automated tests cover successful and failed real-query health behavi
 
 ## Security and operations notes
 
-Do not commit `.env`, JWT secrets, Gmail credentials or database URLs. Review `npm audit` before production release; dependency advisories must be resolved or documented by the release owner. The migration command is not a destructive reset. Keep the Python backend available for rollback until API and data compatibility testing is complete.
+Do not commit `.env`, JWT secrets, Gmail credentials or database URLs. Do not configure Gmail credentials for the Lumora architecture. Review `npm audit` before production release; dependency advisories must be resolved or documented by the release owner. The migration command is not a destructive reset. Keep the Python backend available for rollback until API, data and shared-auth compatibility testing is complete.

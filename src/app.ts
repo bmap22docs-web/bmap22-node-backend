@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { readFile } from 'node:fs/promises';
 import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -12,10 +13,11 @@ import { authPageRoutes } from './routes/auth-pages.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: true });
+  const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   await app.register(cors, { origin: config.corsOrigins, credentials: true });
   await app.register(swagger, { openapi: { info: { title: 'BMAP22 Node API', version: '0.1.0' }, servers: [{ url: config.publicBaseUrl }] } });
   await app.register(swaggerUi, { routePrefix: '/docs' });
-  app.get('/', async () => ({ name: 'BMAP22 Node API', version: '0.1.0', docs: '/docs' }));
+  app.get('/', async (_request, reply) => reply.type('text/html').send(indexHtml));
   app.get('/healthz', async (_request, reply) => {
     try { const result = await pool.query('SELECT 1 AS result'); if (result.rows[0]?.result !== 1) throw new Error('unexpected result'); return { status: 'ok', environment: config.nodeEnv, database: 'connected', payments: config.paymentProvider, storage: config.storageProvider }; }
     catch { return reply.code(503).send({ status: 'unhealthy', environment: config.nodeEnv, database: 'unavailable', payments: config.paymentProvider, storage: config.storageProvider }); }

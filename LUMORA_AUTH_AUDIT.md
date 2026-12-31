@@ -4,7 +4,7 @@
 
 Lumora will handle email events through its shared authentication system. BMAP22 Core therefore does not need to operate Gmail API, SMTP or another email-delivery service for authentication messages.
 
-This document is an architecture and audit update. It does not enable Lumora integration, change the database, deploy a service or modify the Android application.
+This document records the sole-provider decision and the current preparation status. The real Lumora authentication exchange is not enabled because Lumora’s technical endpoint and token contract have not been supplied. The database, deployment and Android application remain unchanged.
 
 ## Responsibility boundary
 
@@ -113,11 +113,34 @@ BMAP22 must keep authorization-code state and PKCE verifier values server-side o
 
 The integration must define behavior for provider outage, clock skew, key rotation, revoked identities, disabled users, duplicate events, replayed callbacks, partial account linking and local account suspension. Existing local BMAP22 sessions should have an explicit policy when Lumora disables an account. The default proposal is to stop new federated logins while preserving local BMAP22 authorization and a documented recovery path.
 
-## Standalone BMAP22 fallback
+## Partnership-period authentication policy
 
-BMAP22 should retain standalone login for existing local accounts while Lumora integration is introduced. This avoids unnecessary dependence on Lumora for users who have not linked an account and for ordinary use after a BMAP22 session has been issued.
+During the partnership, Lumora is the sole registration, login, password, verification and authentication-email provider. BMAP22 must not display or activate an independent password login, registration or reset flow.
 
-The product owner must decide whether new users may register locally after Lumora launch and whether linked users may retain both methods. If a linked account keeps local fallback, BMAP22 must continue enforcing local password security and allow the user to revoke the Lumora link without losing BMAP22 data. If policy later requires Lumora-only login, that must be an explicit migration with recovery, communication and rollback procedures.
+BMAP22 may retain the old local authentication records temporarily for reversible migration and account-link ownership checks, but those records must not be used to create a competing normal login path after the Lumora flow is implemented. A future post-partnership recovery path may be designed, tested in staging and kept inactive until an authorized exit decision.
+
+Existing BMAP22 sessions need an explicit migration and expiry policy. The implementation should preserve marketplace data while requiring users to authenticate through Lumora before a new BMAP22 session is issued.
+
+## Public Lumora interface research
+
+The official public site reviewed was [lumorapp.app](https://www.lumorapp.app/), not another product using the Lumora name. The homepage presents “One account for chat, AI, storage & cloud” and links to “Sign in” and “Create account.” It describes a shared purple-accent dark, light and AMOLED workspace across mobile, web and desktop.
+
+The public login page at [lumorapp.app/login.html](https://lumorapp.app/login.html) exposes a compact “Continue” entry point, language selection and ecosystem messaging. The public pages do not expose an OIDC discovery document, authorization endpoint, token endpoint, client registration instructions, callback contract, JWKS endpoint or event schema. Authenticated dashboard screens were not treated as inspected.
+
+The BMAP22 pages use the observed visual direction as a restrained reference while keeping the BMAP22 name, logo treatment and “Work smart not hard.” tagline. This is a design reference only. It is not evidence of Lumora’s technical protocol.
+
+## Backend-served HTML preparation
+
+The backend now serves these preparation routes:
+
+- `GET /auth/login` — BMAP22-branded Lumora continuation page.
+- `GET /auth/link-old` — explains verified old-account linking without changing an account.
+- `GET /auth/lumora/start` — safe HTTP 503 placeholder until Lumora configuration exists.
+- `GET /auth/lumora/callback` — safe HTTP 501 placeholder until the callback contract exists.
+- `GET /auth/success` — post-authentication presentation page reserved for a verified session.
+- `GET /auth/error` — generic error page that does not expose provider details.
+
+The preparation pages do not send a guessed authorization request, accept tokens in browser JavaScript or validate tokens in HTML. The callback must be replaced with server-side validation after Lumora supplies the official contract.
 
 ## Information required from the Lumora developer
 
@@ -156,6 +179,8 @@ Before implementation, Lumora must provide:
 
 `src/services/sso.ts` is an unconfigured provider-neutral placeholder. It correctly avoids assuming Lumora endpoints, issuer details or password exchange. It does not implement the flows described above.
 
+`src/routes/auth-pages.ts` contains the backend-served preparation pages and intentionally disabled start/callback placeholders. It does not represent completed Lumora authentication.
+
 The current code also contains a legacy Gmail delivery boundary in `src/services/email.ts` and related configuration fields. Under the confirmed decision, that boundary must be removed or replaced during a later implementation change. This audit does not modify it. No Gmail credentials should be configured for the Lumora integration design.
 
-The current database and Android application remain unchanged. The Python backend should remain available for rollback until the approved integration is implemented and tested against a Lumora staging environment.
+The current database, Android application and production deployment remain unchanged. The current local authentication routes and Gmail service are still present in the codebase and must be removed or disabled in a later migration phase before the partnership-period Lumora-only flow is released. The Python backend should remain available for rollback until the approved integration is implemented and tested against a Lumora staging environment.

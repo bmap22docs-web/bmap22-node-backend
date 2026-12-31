@@ -8,6 +8,7 @@ import { authRoutes } from './routes/auth.js';
 import { marketplaceRoutes } from './routes/marketplace.js';
 import { projectRoutes } from './routes/projects.js';
 import { messagingRoutes, registerMessagingWebSocket } from './routes/messaging.js';
+import { authPageRoutes } from './routes/auth-pages.js';
 
 export async function buildApp() {
   const app = Fastify({ logger: true });
@@ -25,7 +26,7 @@ export async function buildApp() {
     if (!pages[slug]) return reply.code(404).type('text/html').send('<h1>Not found</h1>');
     return reply.type('text/html').send(`<!doctype html><html><head><title>${pages[slug]}</title></head><body><main><h1>${pages[slug]}</h1><p>This public policy page is part of BMAP22. Review the complete service terms before production launch.</p></main></body></html>`);
   });
-  await authRoutes(app); await marketplaceRoutes(app); await projectRoutes(app); await messagingRoutes(app);
+  await authPageRoutes(app); await authRoutes(app); await marketplaceRoutes(app); await projectRoutes(app); await messagingRoutes(app);
   app.setErrorHandler((error, _request, reply) => {
     const err = error as Error;
     if (err.name === 'ZodError') return reply.code(400).send({ detail: 'Invalid request data' });

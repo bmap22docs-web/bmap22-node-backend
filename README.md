@@ -4,7 +4,7 @@ A TypeScript/Fastify replacement for the supplied BMAP22 Python/FastAPI backend.
 
 ## Status and scope
 
-This project is a standalone backend replacement. The Android application has not been modified. Payment and object-storage providers remain explicit configuration boundaries (`unconfigured` by default); no unsupported provider behavior is invented.
+This project is a standalone backend replacement. The Android application has not been modified. Lumora is the agreed sole authentication provider during the partnership, but its technical authentication contract has not yet been supplied. Payment and object-storage providers remain explicit configuration boundaries (`unconfigured` by default); no unsupported provider behavior is invented.
 
 The Python reference was compared against the Node route modules for authentication, profiles, jobs, job applications, projects, milestones, activity, reports, conversations, messages and legal pages. The generated OpenAPI document is available at `/docs` when the service is running.
 
@@ -22,6 +22,8 @@ npm run dev
 
 The API listens on `0.0.0.0:$PORT` (default `8000`). Health: `GET /healthz`; Swagger UI: `/docs`.
 
+The backend also serves the preparation interface at `/auth/login`, `/auth/link-old`, `/auth/success` and `/auth/error`. `/auth/lumora/start` and `/auth/lumora/callback` are safe configuration placeholders; they do not guess Lumora endpoints or process tokens.
+
 ## Environment variables
 
 `DATABASE_URL` is required. `JWT_SECRET` must be a random secret with at least 32 characters and must not be committed. `NODE_ENV` is `development`, `test` or `production`; production requires a PostgreSQL URL. `PORT`, `JWT_ISSUER`, `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `CORS_ORIGINS`, `PUBLIC_BASE_URL` and `ANDROID_MAGIC_LINK_BASE_URL` control runtime behavior.
@@ -30,7 +32,7 @@ Lumora is the planned owner of shared authentication email events. BMAP22 must n
 
 ## API inventory
 
-### Authentication
+### Current legacy authentication surface
 
 - `POST /api/v1/auth/register`
 - `GET /api/v1/auth/verify-email`
@@ -42,7 +44,16 @@ Lumora is the planned owner of shared authentication email events. BMAP22 must n
 - `POST /api/v1/auth/password-reset/request`
 - `POST /api/v1/auth/password-reset/confirm`
 
-Passwords use Argon2id. Access tokens are short-lived JWTs; refresh tokens are opaque, hashed at rest and revocable. Unverified accounts cannot log in.
+These routes are the current reference-compatible implementation. They must be removed or disabled before the partnership-period Lumora-only authentication flow is released. No new Lumora integration should use BMAP22 password fields or Gmail delivery.
+
+### Lumora preparation routes
+
+- `GET /auth/login`
+- `GET /auth/link-old`
+- `GET /auth/lumora/start` (placeholder; returns 503 until configured)
+- `GET /auth/lumora/callback` (placeholder; returns 501 until configured)
+- `GET /auth/success`
+- `GET /auth/error`
 
 ### Profiles, jobs and applications
 
@@ -122,13 +133,13 @@ No Android source was changed. The app should point its existing HTTP client at 
 
 ## Lumora shared authentication decision
 
-Lumora will handle authentication email events through its shared authentication system. BMAP22 Core remains responsible for local user records, password security for standalone accounts, account permissions and all BMAP22-specific data. Passwords and password hashes must never cross the platform boundary.
+Lumora will handle registration, login, logout, passwords, verification, password resets and authentication email events through its shared authentication system. BMAP22 Core remains responsible for local user records, account permissions and all BMAP22-specific data. Passwords and password hashes must never cross the platform boundary.
 
 The proposed integration is provider-neutral OIDC/OAuth2 Authorization Code with PKCE, subject to Lumora’s documented contract. BMAP22 would validate the Lumora identity, map its stable issuer and subject to a local user, then issue independent BMAP22 access and refresh tokens. Lumora tokens would not be accepted as BMAP22 API tokens unless a later approved contract explicitly defines that behavior.
 
-Existing local accounts should remain usable through standalone BMAP22 login. Account linking must be an explicit authenticated flow that preserves the existing local user ID and all jobs, applications, projects, messages and permissions. Email equality alone must not link accounts.
+During the partnership, BMAP22 must not expose a competing local password login. Existing local accounts must be linked through explicit verified ownership while preserving the existing local user ID and all jobs, applications, projects, messages and permissions. Email equality alone must not link accounts. A future independent-authentication exit path remains inactive.
 
-The full proposed architecture, endpoint categories, event contracts, token rules, service-to-service requirements, fallback behavior and Lumora information checklist are documented in [`LUMORA_AUTH_AUDIT.md`](LUMORA_AUTH_AUDIT.md). No Lumora endpoint, issuer, client ID, redirect URI, scope or token-validation contract has been assumed. The current `src/services/sso.ts` remains an unconfigured placeholder, and the legacy Gmail boundary remains unchanged until a separately authorized implementation phase.
+The full proposed architecture, public-site research, endpoint categories, event contracts, token rules, service-to-service requirements, account-linking strategy and Lumora information checklist are documented in [`LUMORA_AUTH_AUDIT.md`](LUMORA_AUTH_AUDIT.md). No Lumora endpoint, issuer, client ID, redirect URI, scope or token-validation contract has been assumed. The current `src/services/sso.ts` remains an unconfigured placeholder, and the legacy Gmail boundary remains unchanged until the provider contract and a separately authorized migration phase are available.
 
 ## Tests and verification
 
